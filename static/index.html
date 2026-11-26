@@ -41,6 +41,13 @@
   button.preset { font-size: 17px; }
   button.preset.on { background: var(--gold); color: #1a1205; border-color: var(--gold); }
   button.chip { padding: 10px 6px; font-size: 14px; font-weight: 600; }
+  .g6 { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  button.hr { padding: 12px 2px; font-size: 15px; }
+  button.hr.on { background: var(--gold); color: #1a1205; border-color: var(--gold); }
+  .dayrow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .dayrow .dlabel { text-align: center; font-weight: 700; color: var(--gold); min-width: 96px; }
+  button.daybtn { padding: 12px 6px; font-size: 15px; }
+  button.daybtn:disabled { opacity: .35; }
   button.primary { width: 100%; background: linear-gradient(180deg, var(--gold), var(--gold-dim)); color: #1a1205; border: none;
     font-size: 20px; font-weight: 800; padding: 18px; border-radius: 14px; margin-top: 16px; }
   button.ghost { background: transparent; }
@@ -112,6 +119,12 @@
 
     <div class="row">
       <label class="lbl" for="startInput">Start</label>
+      <div class="dayrow">
+        <button class="daybtn" id="prevDay">◀ Prev day</button>
+        <div class="dlabel" id="dayLabel">Today</div>
+        <button class="daybtn" id="nextDay">Next day ▶</button>
+      </div>
+      <div class="grid g6" id="hourBtns" style="margin-bottom:8px"></div>
       <div class="startline"><input type="datetime-local" id="startInput" step="60"></div>
       <div class="grid g4" style="margin-top:8px">
         <button class="chip" id="startNow">Start now</button>
@@ -211,6 +224,10 @@ function renderAdd() {
   $("#startInput").value = toLocalInput(start);
   if (document.activeElement !== $("#endInput")) $("#endInput").value = toLocalInput(end);
   $("#addBtn").textContent = `Add ${fmtH(hours)} hour${hours === 1 ? "" : "s"}`;
+  const sd = new Date(start);
+  document.querySelectorAll(".hr").forEach((b) => b.classList.toggle("on", sd.getMinutes() === 0 && sd.getHours() === Number(b.dataset.hr)));
+  $("#dayLabel").textContent = fmtDay(start);
+  $("#nextDay").disabled = dayKey(start) === dayKey(Date.now());
   document.querySelectorAll(".preset").forEach((b) => b.classList.toggle("on", Number(b.dataset.hours) === hours));
 }
 
@@ -269,6 +286,16 @@ document.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => {
   hours = Math.max(0.25, Math.min(24, Math.round((hours + Number(b.dataset.step)) * 4) / 4)); renderAdd();
 });
 document.querySelectorAll("[data-hours]").forEach((b) => b.onclick = () => { hours = Number(b.dataset.hours); renderAdd(); });
+// Hour buttons (8am–6pm) set the start hour on the currently selected day; day buttons move the day, keep the time.
+for (let h = 8; h <= 18; h++) {
+  const b = document.createElement("button"); b.className = "chip hr"; b.dataset.hr = h;
+  b.textContent = `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
+  b.onclick = () => { const d = new Date(start); d.setHours(h, 0, 0, 0); start = d.getTime(); renderAdd(); };
+  $("#hourBtns").append(b);
+}
+function shiftDay(n) { const d = new Date(start); d.setDate(d.getDate() + n); start = d.getTime(); renderAdd(); }
+$("#prevDay").onclick = () => shiftDay(-1);
+$("#nextDay").onclick = () => shiftDay(1);
 document.querySelectorAll("[data-shift]").forEach((b) => b.onclick = () => { start += Number(b.dataset.shift) * 60e3; renderAdd(); });
 $("#startNow").onclick = () => { start = roundQ(Date.now()); renderAdd(); };
 $("#endNow").onclick = () => { start = roundQ(Date.now()) - hours * H; renderAdd(); };
