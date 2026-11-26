@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d1a">
+<title>Timetracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23552583'/><path d='M16 8v8l5 3' stroke='%23FDB927' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+<style>
+  :root {
+    --bg: #0e0b14; --panel: #17121f; --panel2: #1f1829; --line: #2c2339;
+    --text: #ece8f2; --muted: #9a90aa; --purple: #552583; --purple-hi: #7a3cb8;
+    --gold: #FDB927; --gold-dim: #c98f0f; --danger: #ef5a6f;
+    --r: 16px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: radial-gradient(900px 400px at 50% -120px, #552583aa, transparent 70%), var(--bg); min-height: 100vh; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
+  h1 span { color: var(--gold); }
+  a.export { color: var(--muted); font-size: 14px; text-decoration: none; border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; margin-bottom: 16px; }
+  .add { border-color: #552583; box-shadow: 0 0 0 1px #55258344, 0 10px 40px -20px #552583; }
+  label.lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; }
+  .hours { text-align: center; margin: 4px 0 14px; }
+  .hours .big { font-size: 64px; font-weight: 750; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .hours .big small { font-size: 24px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+  .hours .range { color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; gap: 8px; }
+  .g5 { grid-template-columns: repeat(5, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 6px; cursor: pointer; font-weight: 650; transition: transform .05s, background .15s; touch-action: manipulation; }
+  button:active { transform: scale(.96); }
+  button.step { font-size: 18px; min-height: 56px; }
+  button.step.plus { background: #552583; border-color: #6a32a0; }
+  button.step.plus:hover { background: var(--purple-hi); }
+  button.preset { font-size: 17px; }
+  button.preset.on { background: var(--gold); color: #1a1205; border-color: var(--gold); }
+  button.chip { padding: 10px 6px; font-size: 14px; font-weight: 600; }
+  button.primary { width: 100%; background: linear-gradient(180deg, var(--gold), var(--gold-dim)); color: #1a1205; border: none;
+    font-size: 20px; font-weight: 800; padding: 18px; border-radius: 14px; margin-top: 16px; }
+  button.ghost { background: transparent; }
+  button.danger { color: var(--danger); background: transparent; border-color: #ef5a6f55; }
+  .row { margin-top: 16px; }
+  input, select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--purple-hi); box-shadow: 0 0 0 3px #7a3cb833; }
+  textarea { min-height: 64px; resize: vertical; }
+  .two { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .two > div { min-width: 0; }
+  .toggle { background: none; border: none; color: var(--gold); padding: 6px 0; font-weight: 600; font-size: 14px; }
+  .startline { display: flex; align-items: center; gap: 8px; }
+  .startline input { flex: 1; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: center; }
+  .stat b { display: block; font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .day { margin: 20px 4px 8px; display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .day b { color: var(--gold); }
+  .entry { display: flex; gap: 12px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--purple-hi);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; font-weight: 400; }
+  .entry:hover { background: var(--panel2); }
+  .entry .h { font-size: 20px; font-weight: 750; min-width: 58px; font-variant-numeric: tabular-nums; }
+  .entry .meta { flex: 1; min-width: 0; }
+  .entry .t { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .entry .cat { display: inline-block; font-size: 12px; color: var(--gold); border: 1px solid #FDB92755; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
+  .entry .n { margin-top: 4px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .err { color: var(--danger); font-size: 14px; margin-top: 10px; min-height: 1px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid #552583; border-radius: var(--r); padding: 20px; width: min(520px, calc(100vw - 32px)); }
+  dialog::backdrop { background: #000a; backdrop-filter: blur(3px); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; }
+  .actions button { flex: 1; }
+  .actions button.save { background: var(--gold); color: #1a1205; border-color: var(--gold); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px); background: var(--purple); color: #fff;
+    padding: 12px 20px; border-radius: 999px; transition: transform .25s; font-weight: 600; box-shadow: 0 8px 30px #0008; white-space: nowrap; pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  @media (max-width: 400px) { .hours .big { font-size: 54px; } button.step { font-size: 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Time<span>tracker</span></h1>
+    <a class="export" href="api/export.csv">Export CSV</a>
+  </header>
+
+  <section class="card add">
+    <div class="hours">
+      <div class="big" id="hoursBig">1<small>h</small></div>
+      <div class="range" id="rangeText"></div>
+    </div>
+    <div class="grid g5">
+      <button class="step" data-step="-0.5">−½</button>
+      <button class="step" data-step="-0.25">−¼</button>
+      <button class="step plus" data-step="0.25">+¼</button>
+      <button class="step plus" data-step="0.5">+½</button>
+      <button class="step plus" data-step="1">+1</button>
+    </div>
+    <div class="grid g5" style="margin-top:8px">
+      <button class="preset" data-hours="1">1h</button>
+      <button class="preset" data-hours="2">2h</button>
+      <button class="preset" data-hours="3">3h</button>
+      <button class="preset" data-hours="4">4h</button>
+      <button class="preset" data-hours="8">8h</button>
+    </div>
+
+    <div class="row">
+      <label class="lbl" for="startInput">Start</label>
+      <div class="startline"><input type="datetime-local" id="startInput" step="60"></div>
+      <div class="grid g4" style="margin-top:8px">
+        <button class="chip" id="startNow">Start now</button>
+        <button class="chip" id="endNow">Ends now</button>
+        <button class="chip" data-shift="-15">−15m</button>
+        <button class="chip" data-shift="15">+15m</button>
+      </div>
+      <button class="toggle" id="preciseToggle">Set exact end time ▾</button>
+      <div id="precise" hidden>
+        <label class="lbl" for="endInput">End</label>
+        <input type="datetime-local" id="endInput" step="60">
+      </div>
+    </div>
+
+    <div class="row">
+      <label class="lbl" for="catSelect">Category</label>
+      <select id="catSelect"></select>
+    </div>
+    <div class="row">
+      <label class="lbl" for="notesInput">Notes <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+      <textarea id="notesInput" placeholder="What did you work on?"></textarea>
+    </div>
+    <button class="primary" id="addBtn">Add 1 hour</button>
+    <div class="err" id="addErr"></div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><b id="sToday">0</b><span>Today</span></div>
+    <div class="stat"><b id="sWeek">0</b><span>This week</span></div>
+    <div class="stat"><b id="sMonth">0</b><span>This month</span></div>
+  </section>
+
+  <section id="list"></section>
+</main>
+
+<dialog id="editDlg">
+  <form method="dialog" id="editForm">
+    <h2>Edit time block</h2>
+    <div class="two">
+      <div><label class="lbl" for="eStart">Start</label><input type="datetime-local" id="eStart" step="60" required></div>
+      <div><label class="lbl" for="eEnd">End</label><input type="datetime-local" id="eEnd" step="60" required></div>
+    </div>
+    <div class="range" id="eDur" style="color:var(--gold);margin-top:8px;font-weight:650"></div>
+    <div class="row"><label class="lbl" for="eCat">Category</label><select id="eCat"></select></div>
+    <div class="row"><label class="lbl" for="eNotes">Notes</label><textarea id="eNotes"></textarea></div>
+    <div class="err" id="editErr"></div>
+    <div class="actions">
+      <button type="button" class="danger" id="eDelete">Delete</button>
+      <button type="button" class="ghost" id="eCancel">Cancel</button>
+      <button type="submit" class="save" id="eSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const NEW_CAT = "__new__";
+const Q = 15 * 60e3, H = 3600e3;
+let S = { categories: [], lastCategory: "", entries: [] };
+let hours = 1, start = roundQ(Date.now()), editing = null;
+
+function roundQ(t) { return Math.round(t / Q) * Q; }
+function toLocalInput(ms) { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+function fromLocalInput(v) { return v ? new Date(v).getTime() : NaN; }
+function fmtH(h) { return (Math.round(h * 100) / 100).toString(); }
+function fmtTime(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+function dayKey(ms) { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+function fmtDay(ms) {
+  const d = new Date(ms), today = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
+  if (dayKey(ms) === dayKey(today)) return "Today";
+  if (dayKey(ms) === dayKey(y)) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  return data;
+}
+
+// Default start for a new block: right after today's latest block, otherwise now (to the quarter hour).
+function defaultStart() {
+  const now = Date.now();
+  const latest = S.entries.reduce((m, e) => Math.max(m, e.end), 0);
+  if (latest && dayKey(latest) === dayKey(now) && latest <= now) return latest;
+  return roundQ(now);
+}
+
+function renderAdd() {
+  const end = start + hours * H;
+  $("#hoursBig").innerHTML = `${fmtH(hours)}<small>h</small>`;
+  $("#rangeText").textContent = `${fmtTime(start)} – ${fmtTime(end)}${dayKey(start) !== dayKey(Date.now()) ? " · " + fmtDay(start) : ""}`;
+  $("#startInput").value = toLocalInput(start);
+  if (document.activeElement !== $("#endInput")) $("#endInput").value = toLocalInput(end);
+  $("#addBtn").textContent = `Add ${fmtH(hours)} hour${hours === 1 ? "" : "s"}`;
+  document.querySelectorAll(".preset").forEach((b) => b.classList.toggle("on", Number(b.dataset.hours) === hours));
+}
+
+function fillCats(sel, value) {
+  sel.innerHTML = "";
+  for (const c of S.categories) sel.add(new Option(c, c));
+  sel.add(new Option("+ New category…", NEW_CAT));
+  sel.value = S.categories.includes(value) ? value : S.categories[0] || "";
+  sel.dataset.prev = sel.value;
+}
+
+async function onCatChange(e) {
+  const sel = e.target;
+  if (sel.value !== NEW_CAT) { sel.dataset.prev = sel.value; return; }
+  const name = (prompt("New category name") || "").trim();
+  if (!name) { sel.value = sel.dataset.prev; return; }
+  try { S = await api("POST", "api/categories", { name }); fillCats($("#catSelect"), name); if (editing) fillCats($("#eCat"), name); renderList(); }
+  catch (err) { alert(err.message); sel.value = sel.dataset.prev; }
+}
+
+function renderList() {
+  const now = new Date();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const wk = new Date(dayStart); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7)); // Monday
+  const mo = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  let t = 0, w = 0, m = 0;
+  for (const e of S.entries) { const h = (e.end - e.start) / H; if (e.start >= dayStart) t += h; if (e.start >= wk.getTime()) w += h; if (e.start >= mo) m += h; }
+  $("#sToday").textContent = fmtH(t); $("#sWeek").textContent = fmtH(w); $("#sMonth").textContent = fmtH(m);
+
+  const list = $("#list"); list.innerHTML = "";
+  if (!S.entries.length) { list.innerHTML = `<div class="empty">No time logged yet. Add your first block above.</div>`; return; }
+  const groups = new Map();
+  for (const e of S.entries) { const k = dayKey(e.start); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  for (const items of groups.values()) {
+    const total = items.reduce((s, e) => s + (e.end - e.start) / H, 0);
+    const hd = document.createElement("div"); hd.className = "day";
+    hd.innerHTML = `<span></span><b>${fmtH(total)} h</b>`; hd.firstChild.textContent = fmtDay(items[0].start);
+    list.append(hd);
+    for (const e of items) {
+      const b = document.createElement("button"); b.className = "entry";
+      b.innerHTML = `<div class="h"></div><div class="meta"><div class="t"><span class="when"></span><span class="cat"></span></div><div class="n"></div></div>`;
+      b.querySelector(".h").textContent = fmtH((e.end - e.start) / H) + "h";
+      b.querySelector(".when").textContent = `${fmtTime(e.start)} – ${fmtTime(e.end)}`;
+      b.querySelector(".cat").textContent = e.category;
+      const n = b.querySelector(".n"); if (e.notes) n.textContent = e.notes; else n.remove();
+      b.onclick = () => openEdit(e);
+      list.append(b);
+    }
+  }
+}
+
+function renderAll() { renderAdd(); renderList(); }
+
+// --- Add form wiring ---
+document.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => {
+  hours = Math.max(0.25, Math.min(24, Math.round((hours + Number(b.dataset.step)) * 4) / 4)); renderAdd();
+});
+document.querySelectorAll("[data-hours]").forEach((b) => b.onclick = () => { hours = Number(b.dataset.hours); renderAdd(); });
+document.querySelectorAll("[data-shift]").forEach((b) => b.onclick = () => { start += Number(b.dataset.shift) * 60e3; renderAdd(); });
+$("#startNow").onclick = () => { start = roundQ(Date.now()); renderAdd(); };
+$("#endNow").onclick = () => { start = roundQ(Date.now()) - hours * H; renderAdd(); };
+$("#startInput").onchange = (e) => { const v = fromLocalInput(e.target.value); if (!isNaN(v)) start = v; renderAdd(); };
+$("#endInput").onchange = (e) => {
+  const v = fromLocalInput(e.target.value);
+  if (!isNaN(v) && v > start) hours = Math.round((v - start) / 60e3) / 60;
+  e.target.blur(); renderAdd();
+};
+$("#preciseToggle").onclick = () => {
+  const p = $("#precise"); p.hidden = !p.hidden;
+  $("#preciseToggle").textContent = p.hidden ? "Set exact end time ▾" : "Hide end time ▴";
+};
+$("#catSelect").onchange = onCatChange;
+$("#addBtn").onclick = async () => {
+  $("#addErr").textContent = "";
+  const btn = $("#addBtn"); btn.disabled = true;
+  try {
+    const category = $("#catSelect").value;
+    S = await api("POST", "api/entries", { start, end: start + hours * H, category, notes: $("#notesInput").value.trim() });
+    toast(`Added ${fmtH(hours)}h · ${category}`);
+    $("#notesInput").value = "";
+    fillCats($("#catSelect"), S.lastCategory);
+    start = defaultStart();
+    renderAll();
+  } catch (err) { $("#addErr").textContent = err.message; }
+  finally { btn.disabled = false; }
+};
+
+// --- Edit dialog ---
+function updDur() {
+  const s = fromLocalInput($("#eStart").value), e = fromLocalInput($("#eEnd").value);
+  $("#eDur").textContent = s && e && e > s ? `${fmtH((e - s) / H)} hours` : "End must be after start";
+}
+function openEdit(e) {
+  editing = e;
+  $("#eStart").value = toLocalInput(e.start); $("#eEnd").value = toLocalInput(e.end);
+  fillCats($("#eCat"), e.category); $("#eNotes").value = e.notes; $("#editErr").textContent = "";
+  updDur(); $("#editDlg").showModal();
+}
+$("#eStart").oninput = updDur; $("#eEnd").oninput = updDur;
+$("#eCat").onchange = onCatChange;
+$("#eCancel").onclick = () => $("#editDlg").close();
+$("#editForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    S = await api("PUT", `api/entries/${editing.id}`, {
+      start: fromLocalInput($("#eStart").value), end: fromLocalInput($("#eEnd").value), category: $("#eCat").value, notes: $("#eNotes").value.trim(),
+    });
+    $("#editDlg").close(); fillCats($("#catSelect"), S.lastCategory); renderAll(); toast("Saved");
+  } catch (err) { $("#editErr").textContent = err.message; }
+};
+$("#eDelete").onclick = async () => {
+  if (!confirm("Delete this time block?")) return;
+  try { S = await api("DELETE", `api/entries/${editing.id}`); $("#editDlg").close(); renderAll(); toast("Deleted"); }
+  catch (err) { $("#editErr").textContent = err.message; }
+};
+
+(async () => {
+  try { S = await api("GET", "api/state"); } catch (err) { $("#list").innerHTML = `<div class="empty"></div>`; $("#list .empty").textContent = err.message; }
+  fillCats($("#catSelect"), S.lastCategory);
+  start = defaultStart();
+  renderAll();
+})();
+</script>
+</body>
+</html>

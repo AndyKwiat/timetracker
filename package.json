@@ -1,0 +1,9 @@
+{
+  "name": "timetracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "DEV_EMAIL=akwiat@gmail.com DATA_DIR=./data STATIC_DIR=./static PORT=8787 bun --watch src/server.ts",
+    "build": "rm -rf dist && mkdir -p dist/bin && bun build --compile --target=bun-linux-x64 --outfile dist/bin/app src/server.ts && cp -r static dist/static"
+  }
+}
