@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d1a">
+<title>Timetracker · Summary</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23552583'/><path d='M16 8v8l5 3' stroke='%23FDB927' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+<style>
+  :root { --bg: #0e0b14; --panel: #17121f; --panel2: #1f1829; --line: #2c2339; --text: #ece8f2; --muted: #9a90aa;
+    --purple: #552583; --purple-hi: #7a3cb8; --gold: #FDB927; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { background: radial-gradient(900px 400px at 50% -120px, #552583aa, transparent 70%), var(--bg); min-height: 100vh; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px; }
+  h1 { font-size: 22px; margin: 0; } h1 span { color: var(--gold); }
+  .nav a { color: var(--muted); font-size: 14px; text-decoration: none; border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; margin-left: 6px; white-space: nowrap; }
+  .total { background: var(--panel); border: 1px solid var(--purple); border-radius: 16px; padding: 16px; margin-bottom: 18px;
+    display: flex; justify-content: space-between; align-items: baseline; }
+  .total b { font-size: 34px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .total span { color: var(--muted); }
+  .month { display: flex; justify-content: space-between; margin: 22px 2px 6px; padding-bottom: 6px; border-bottom: 1px solid var(--purple);
+    font-weight: 700; } .month b { color: var(--gold); }
+  .line { display: grid; grid-template-columns: 104px 140px 52px 1fr; gap: 10px; align-items: baseline; padding: 8px 2px;
+    border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; cursor: pointer; }
+  .line:hover { background: var(--panel); }
+  .d { color: var(--text); font-weight: 600; white-space: nowrap; }
+  .t { color: var(--muted); white-space: nowrap; }
+  .h { color: var(--gold); font-weight: 700; text-align: right; }
+  .n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .line.open .n { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cat { color: var(--purple-hi); font-size: 12px; border: 1px solid #7a3cb866; border-radius: 999px; padding: 0 7px; margin-right: 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  @media (max-width: 520px) {
+    .line { grid-template-columns: auto 1fr auto; row-gap: 2px; }
+    .n { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+    .n:empty { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Time<span>tracker</span></h1>
+    <div class="nav"><a href="./">← Log time</a><a href="api/export.csv">CSV</a></div>
+  </header>
+  <div class="total"><span>All time</span><b id="total">–</b></div>
+  <section id="list"></section>
+</main>
+<script>
+const H = 3600e3;
+const fmtH = (h) => (Math.round(h * 100) / 100).toString();
+const fmtT = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M/i, (_, a) => a.toLowerCase());
+const fmtD = (ms) => new Date(ms).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+(async () => {
+  const list = document.getElementById("list");
+  let S;
+  try { const r = await fetch("api/state"); if (!r.ok) throw new Error(`Error ${r.status}`); S = await r.json(); }
+  catch (err) { list.append(el("div", "empty", err.message)); return; }
+  const entries = S.entries; // already newest first
+  const multiCat = new Set(entries.map((e) => e.category)).size > 1;
+  document.getElementById("total").textContent = fmtH(entries.reduce((s, e) => s + (e.end - e.start) / H, 0)) + " h";
+  if (!entries.length) { list.append(el("div", "empty", "No time logged yet.")); return; }
+
+  const months = new Map();
+  for (const e of entries) {
+    const d = new Date(e.start), k = `${d.getFullYear()}-${d.getMonth()}`;
+    if (!months.has(k)) months.set(k, { label: d.toLocaleDateString([], { month: "long", year: "numeric" }), items: [] });
+    months.get(k).items.push(e);
+  }
+  for (const m of months.values()) {
+    const hd = el("div", "month"); hd.append(el("span", null, m.label), el("b", null, fmtH(m.items.reduce((s, e) => s + (e.end - e.start) / H, 0)) + " h"));
+    list.append(hd);
+    for (const e of m.items) {
+      const line = el("div", "line");
+      const n = el("div", "n");
+      if (multiCat) n.append(el("span", "cat", e.category));
+      if (e.notes) n.append(document.createTextNode(e.notes));
+      line.append(el("div", "d", fmtD(e.start)), el("div", "t", `${fmtT(e.start)}–${fmtT(e.end)}`), el("div", "h", fmtH((e.end - e.start) / H) + "h"), n);
+      line.onclick = () => line.classList.toggle("open");
+      list.append(line);
+    }
+  }
+})();
+</script>
+</body>
+</html>
