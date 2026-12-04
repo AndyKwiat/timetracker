@@ -2,6 +2,7 @@
 import { Database } from "bun:sqlite";
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_SETTINGS, dayRows, invoicePdf, nextNumber, type InvoiceSettings } from "./invoice";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const DATA_DIR = process.env.DATA_DIR ?? "./data";
@@ -97,6 +98,22 @@ function authorized(req: Request, server: import("bun").Server): boolean {
   return (req.headers.get("x-auth-email") ?? "").toLowerCase() === ALLOWED;
 }
 
+function invoiceSettings(): InvoiceSettings {
+  try { return { ...DEFAULT_SETTINGS, ...JSON.parse(getSetting("invoice") ?? "{}") }; } catch { return { ...DEFAULT_SETTINGS }; }
+}
+function cleanSettings(b: any): InvoiceSettings {
+  const cur = invoiceSettings();
+  const str = (v: unknown, d: string, max = 5000) => (typeof v === "string" ? v.slice(0, max) : d);
+  const rate = Number(b?.rate);
+  return {
+    from: str(b?.from, cur.from), billTo: str(b?.billTo, cur.billTo), footer: str(b?.footer, cur.footer),
+    currency: str(b?.currency, cur.currency, 10), number: str(b?.number, cur.number, 40), category: str(b?.category, cur.category, 100),
+    rate: Number.isFinite(rate) && rate >= 0 ? rate : cur.rate,
+    includeNotes: typeof b?.includeNotes === "boolean" ? b.includeNotes : cur.includeNotes,
+  };
+}
+const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
@@ -150,6 +167,27 @@ const server = Bun.serve({
           db.query("DELETE FROM entries WHERE id=?").run(id);
           return json(state());
         }
+      }
+
+      if (p === "/api/invoice-settings") {
+        if (req.method === "GET") return json(invoiceSettings());
+        if (req.method === "PUT") { const v = cleanSettings(await req.json()); setSetting("invoice", JSON.stringify(v)); return json(v); }
+      }
+
+      if (p === "/api/invoice.pdf" && req.method === "POST") {
+        const b = (await req.json()) as any;
+        if (!isDate(b.start) || !isDate(b.end) || !isDate(b.issued) || b.start > b.end) return json({ error: "bad dates" }, 400);
+        let tz = typeof b.tz === "string" ? b.tz : "UTC";
+        try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { tz = "UTC"; }
+        const settings = cleanSettings(b.settings ?? {});
+        const number = settings.number.trim() || "1";
+        const entries = db.query("SELECT start, end, category, notes FROM entries").all() as any[];
+        const rows = dayRows(entries, b.start, b.end, tz, settings.category, settings.includeNotes);
+        const pdf = await invoicePdf({ settings, number, issued: b.issued, start: b.start, end: b.end, rows });
+        // Remember everything for next time, with the invoice number bumped.
+        setSetting("invoice", JSON.stringify({ ...settings, number: nextNumber(number) }));
+        const fname = `Invoice-${number.replace(/[^\w.-]+/g, "_")}.pdf`;
+        return new Response(pdf, { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${fname}"` } });
       }
 
       if (p === "/api/categories" && req.method === "POST") {
